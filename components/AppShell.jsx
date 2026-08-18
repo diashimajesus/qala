@@ -6,19 +6,14 @@ import Link from 'next/link';
 import { Icon } from './Icon';
 import { useDemo } from './DemoProvider';
 import BrandLogo from './BrandLogo';
+import WorkflowProgress from './WorkflowProgress';
 
 const nav = [
-  ['/overview','Обзор','home'],
-  ['/documents','Документы','file'],
-  ['/documents','Кадровые процессы','users'],
-  ['/documents#payroll','Расчётные листы','receipt'],
-  ['/monitoring','Мониторинг соцсетей','message'],
-  ['/requests','Заявки','inbox'],
-  ['/situation-center','Ситуационный центр','target'],
-  ['/situation-center#crews','Экипажи','truck'],
-  ['/situation-center#shifts','Смены','calendar'],
-  ['#notifications','Уведомления','bell'],
-  ['#settings','Настройки','settings']
+  ['/overview', 'Обзор', 'home'],
+  ['/requests', 'Заявки', 'inbox'],
+  ['/monitoring', 'Мониторинг', 'signal'],
+  ['/situation-center', 'Ситуационный центр', 'target'],
+  ['/documents', 'Сотрудники', 'users']
 ];
 
 export default function AppShell({ children, dark = false }) {
@@ -35,20 +30,22 @@ export default function AppShell({ children, dark = false }) {
           </Link>
           <div className="brand-caption">Единая цифровая среда<br/>городских служб</div>
         </div>
+
         <nav className="nav-list">
-          {nav.map(([href,label,icon], idx) => {
-            const base = href.split('#')[0];
-            const active = base.startsWith('/') && pathname === base && (
-              label === 'Документы' || label === 'Мониторинг соцсетей' || label === 'Заявки' || label === 'Ситуационный центр' || label === 'Обзор'
-            );
-            return (
-              <Link key={`${label}-${idx}`} href={href} className={`nav-item ${active ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
-                <Icon name={icon} size={19}/><span>{label}</span>{label==='Уведомления' && <b className="nav-badge">3</b>}
-              </Link>
-            );
-          })}
+          {nav.map(([href, label, icon]) => (
+            <Link key={href} href={href} className={`nav-item ${pathname === href ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
+              <Icon name={icon} size={19}/><span>{label}</span>
+            </Link>
+          ))}
         </nav>
+
         <div className="sidebar-spacer"/>
+        <div className="nav-secondary">
+          <Link href="/settings" className={`nav-item ${pathname === '/settings' ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
+            <Icon name="settings" size={19}/><span>Настройки</span>
+          </Link>
+        </div>
+
         <div className="weather-card weather-card-simple">
           <span className="weather-icon"><Icon name="sun" size={22}/></span>
           <div className="weather-copy">
@@ -59,11 +56,14 @@ export default function AppShell({ children, dark = false }) {
         </div>
         <button className="reset-demo" onClick={resetDemo}>Сбросить демо</button>
       </aside>
+
       {mobileOpen && <button className="scrim" aria-label="Закрыть меню" onClick={() => setMobileOpen(false)}/>} 
+
       <main className="main-area">
         <Topbar onMenu={() => setMobileOpen(true)} />
         <div className="page-wrap">{children}</div>
       </main>
+      <WorkflowProgress />
     </div>
   );
 }

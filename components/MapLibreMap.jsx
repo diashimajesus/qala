@@ -49,11 +49,12 @@ function incidentMarkerElement(incident, selected, compact) {
   return el;
 }
 
-function crewMarkerElement(crew, selected, color, compact) {
+function crewMarkerElement(crew, selected, statusColor, compact) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = `qala-map-crew-marker${selected ? ' selected' : ''}`;
-  el.style.setProperty('--crew-color', color);
+  el.style.setProperty('--crew-color', '#2F80ED');
+  el.style.setProperty('--status-color', statusColor);
   el.setAttribute('aria-label', `${crew.id} — ${crew.name}`);
   el.title = `${crew.id} — ${crew.name}`;
   el.innerHTML = `<span class="qala-map-crew-dot"></span><strong>${crew.id}</strong>${compact ? '' : `<small>${crew.status}</small>`}`;
@@ -188,11 +189,11 @@ export default function MapLibreMap({
       markersRef.current.push(marker);
     });
 
-    const crewColors = ['#20B96B', '#3D82E8', '#9B6BE8'];
+    const crewStatusColor = status => status === 'На линии' ? '#20B96B' : status === 'На объекте' ? '#6C63FF' : '#8D99AE';
     crews.forEach((crew, index) => {
       const position = normalizeCoords(crew.coords, fallbackCoords(index, 'crew'));
       const selected = selectedCrew === crew.id;
-      const el = crewMarkerElement(crew, selected, crewColors[index % crewColors.length], compact);
+      const el = crewMarkerElement(crew, selected, crewStatusColor(crew.status), compact);
       el.addEventListener('click', event => {
         event.stopPropagation();
         onSelectCrew?.(crew.id);
@@ -265,11 +266,32 @@ export default function MapLibreMap({
       type: 'line',
       source: sourceId,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#20C86D', 'line-width': 5, 'line-opacity': 1 }
+      paint: { 'line-color': '#00B8D9', 'line-width': 5, 'line-opacity': 1 }
     });
 
     return cleanup;
   }, [selectedCrewData, selectedCrew, incidents, crews, compact, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || compact) return;
+    let coords = null;
+    if (selectedCrew) {
+      const idx = crews.findIndex(c => c.id === selectedCrew);
+      const crew = crews[idx];
+      if (crew) coords = normalizeCoords(crew.coords, fallbackCoords(Math.max(0, idx), 'crew'));
+    } else if (selectedIncident) {
+      const idx = incidents.findIndex(i => i.id === selectedIncident);
+      const incident = incidents[idx];
+      if (incident) coords = normalizeCoords(incident.coords, fallbackCoords(Math.max(0, idx), 'incident'));
+    }
+    if (!coords) return;
+    const timer = window.setTimeout(() => {
+      if (destroyedRef.current || mapRef.current !== map) return;
+      try { map.easeTo({ center: coords, zoom: Math.max(map.getZoom(), 12.6), duration: 650 }); } catch {}
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [selectedIncident, selectedCrew, incidents, crews, compact, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -1,11 +1,12 @@
 {
-  "name": "qala-maplibre-openfreemap-demo",
-  "version": "1.0.0",
+  "name": "qala-mvp-v2",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "validate": "node scripts/validate-imports.mjs"
   },
   "dependencies": {
     "next": "15.2.4",

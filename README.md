@@ -4,6 +4,8 @@
 
 ## Карты
 
+В этой версии Google Maps полностью удалён.
+
 Используется:
 - **MapLibre GL JS** — интерактивный WebGL-рендерер карты;
 - **OpenFreeMap** — бесплатные векторные тайлы и стили;
@@ -35,3 +37,7 @@ npm run dev
 Открыть: http://localhost:3000
 
 На Windows можно запустить `start-windows.bat`.
+
+## Fix: safe MapLibre unmount cleanup
+
+This build includes a lifecycle fix for page navigation/unmounting. Route layers and sources are only removed while the MapLibre instance is still alive, the map ref is nulled before `map.remove()`, pending timers are cancelled, and delayed resize calls are guarded. This prevents `Cannot read properties of undefined (reading 'getLayer')` when leaving a page with a map.

@@ -19,7 +19,7 @@ export default function OverviewPage(){
     <div className="stats-grid">
       <StatCard icon="alert" number={incidents.length+13} label="активных инцидентов" tone="red" onClick={()=>router.push('/situation-center')}/>
       <StatCard icon="siren" number={critical+3} label="аварийных" tone="red" onClick={()=>router.push('/situation-center')}/>
-      <StatCard icon="users" number={inLine} label="экипажей на линии" tone="teal" onClick={()=>router.push('/situation-center#crews')}/>
+      <StatCard icon="users" number={inLine} label="экипажей на линии" tone="teal" onClick={()=>router.push('/situation-center?mode=crews')}/>
       <StatCard icon="file" number="26" label="документов ожидают исполнения" tone="blue" onClick={()=>router.push('/documents')}/>
     </div>
     <div className="split-grid overview-layout">
@@ -30,7 +30,7 @@ export default function OverviewPage(){
           incidents={incidents}
           crews={crews}
           onSelectIncident={(id)=>router.push(`/situation-center?incident=${id}`)}
-          onSelectCrew={(id)=>router.push(`/situation-center?crew=${id}`)}
+          onSelectCrew={(id)=>router.push(`/situation-center?crew=${id}&mode=crews`)}
         />
       </Card>
       <Card>
