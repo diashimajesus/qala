@@ -1,0 +1,61 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import AppShell from '../../components/AppShell';
+import { Badge, Button, Card, FilterButton, Modal, PageHeader, SearchField, StatCard, Toggle, toneForPriority, toneForStatus } from '../../components/UI';
+import { Icon } from '../../components/Icon';
+import { useDemo } from '../../components/DemoProvider';
+import SourceLogo from '../../components/SourceLogo';
+
+
+export default function RequestsPage(){
+  const router=useRouter();
+  const { requests, incidents, crews, createManualRequest, mergeIntoIncident, assignCrew, updateRequestStatus }=useDemo();
+  const [selected,setSelected]=useState(requests[0]?.id);
+  const [query,setQuery]=useState('');
+  const [source,setSource]=useState('all');
+  const [view,setView]=useState('list');
+  const [onlyOverdue,setOnlyOverdue]=useState(false);
+  const [createOpen,setCreateOpen]=useState(false);
+  const [mergeOpen,setMergeOpen]=useState(false);
+  const current=requests.find(r=>r.id===selected)||requests[0];
+
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);const id=Number(params.get('request'));if(id && requests.some(r=>r.id===id)) setSelected(id)},[requests]);
+  const filtered=useMemo(()=>requests.filter(r=>(source==='all'||r.source===source)&&(`${r.id} ${r.problem} ${r.address} ${r.text}`.toLowerCase().includes(query.toLowerCase()))),[requests,source,query]);
+  const linkedIncident=current?.incidentId ? incidents.find(i=>i.id===current.incidentId) : null;
+  const counts={all:requests.length,Instagram:requests.filter(r=>r.source==='Instagram').length,'109 iKomek':requests.filter(r=>r.source==='109 iKomek').length,'e-Otinish':requests.filter(r=>r.source==='e-Otinish').length};
+
+  function submitManual(e){e.preventDefault();const fd=new FormData(e.currentTarget);const id=createManualRequest({source:fd.get('source'),problem:fd.get('problem'),address:fd.get('address'),priority:fd.get('priority'),district:fd.get('district'),text:fd.get('text')});setCreateOpen(false);setSelected(id)}
+  function ensureIncident(){const id=mergeIntoIncident(current.id);setMergeOpen(true);return id}
+  function assign(id){const incidentId=current.incidentId||mergeIntoIncident(current.id);assignCrew(incidentId,id);setMergeOpen(false);router.push(`/situation-center?incident=${incidentId}&crew=${id}`)}
+
+  return <AppShell>
+    <PageHeader title="Заявки" subtitle="Единая очередь обращений из всех подключённых каналов" actions={<Button icon="plus" onClick={()=>setCreateOpen(true)}>Создать заявку</Button>}/>
+    <div className="stats-grid five">
+      <StatCard icon="file" number="43" label="Новых" tone="blue"/><StatCard icon="sync" number="28" label="В работе" tone="orange"/><StatCard icon="alert" number="7" label="Критических" tone="red"/><StatCard icon="person" number="16" label="Ожидают назначения" tone="purple"/><StatCard icon="clock" number="6" label="Просрочено" tone="red"/>
+    </div>
+    <Card className="requests-filter-card"><SearchField value={query} onChange={setQuery} placeholder="Поиск по адресу, номеру, тексту обращения..."/><div className="filter-row"><FilterButton icon="filter">Все источники</FilterButton><FilterButton>Статус</FilterButton><FilterButton>Категория</FilterButton><FilterButton>Приоритет</FilterButton><FilterButton icon="mapPin">Район</FilterButton><FilterButton icon="person">Ответственный</FilterButton><FilterButton icon="calendar">Дата</FilterButton><Toggle label="Только просроченные" checked={onlyOverdue} onChange={setOnlyOverdue}/></div></Card>
+    <div className="requests-layout">
+      <Card className="requests-table-card">
+        <div className="source-tabs-row"><div className="source-tabs">{[['all','Все'],['Instagram','Instagram'],['109 iKomek','109 iKomek'],['e-Otinish','e-Otinish']].map(([key,label])=><button className={`source-tab ${source===key?'active':''}`} key={key} onClick={()=>setSource(key)}>{key!=='all'&&<SourceLogo source={key} size={18}/>}{label}<span className="source-count">{counts[key]??counts.all}</span></button>)}</div><div className="segmented"><button className={`segment ${view==='list'?'active':''}`} onClick={()=>setView('list')}><Icon name="list" size={15}/>Список</button><button className={`segment ${view==='incidents'?'active':''}`} onClick={()=>setView('incidents')}><Icon name="shield" size={15}/>Инциденты</button></div></div>
+        {view==='list'?<div className="table-wrap"><table className="data-table"><thead><tr><th>№</th><th>Источник</th><th>Проблема</th><th>Адрес</th><th>Приоритет</th><th>Статус</th><th>Ответственный</th><th>Поступила</th><th>Связано</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id} className={`clickable ${selected===r.id?'selected':''}`} onClick={()=>setSelected(r.id)}><td><b style={{color:'var(--blue)'}}>#{r.id}</b></td><td><span className="table-source"><SourceLogo source={r.source} size={20}/><span>{r.source}</span></span></td><td>{r.problem}</td><td>{r.address}</td><td><Badge tone={toneForPriority(r.priority)}>{r.priority}</Badge></td><td><Badge tone={toneForStatus(r.status)}>{r.status}</Badge></td><td>{r.assignee}</td><td>{r.received}</td><td><button className="btn btn-ghost btn-sm" onClick={(e)=>{e.stopPropagation();setSelected(r.id)}}>{r.linked} обращений</button></td></tr>)}</tbody></table></div>:<IncidentGroups incidents={incidents} requests={requests} onOpen={(id)=>router.push(`/situation-center?incident=${id}`)}/>} 
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'13px 15px',fontSize:10,color:'var(--muted)'}}><span>Показано 1–{filtered.length} из {requests.length} заявок</span><span>1&nbsp;&nbsp; 2&nbsp;&nbsp; 3&nbsp;&nbsp; …&nbsp;&nbsp; 26</span></div>
+      </Card>
+      {current && <Card className="request-detail">
+        <div className="request-detail-head"><h2>Заявка #{current.id}</h2><Badge tone={toneForPriority(current.priority)}>{current.priority}</Badge><span className="detail-source-badge"><SourceLogo source={current.source} size={16}/>{current.source}</span><small>17 августа • 15:42</small></div>
+        <div className="detail-section"><h4>A. Основная проблема</h4><h3>{current.problem}</h3><div className="address-line">{current.address}<br/>район {current.district}</div><div className="quote-box">❝ &nbsp; {current.text}</div></div>
+        <div className="detail-section"><h4>B. Qala AI анализ</h4><div className="ai-grid"><span>Предполагаемая проблема:</span><b>{current.problem}</b><span>Определённый адрес:</span><b>{current.address}</b><span>Приоритет:</span><strong className="high">{current.priority}</strong><span>Уверенность:</span><b>{current.confidence}%</b></div><div className="confidence" style={{marginTop:9}}><div className="progress"><i style={{width:`${current.confidence}%`}}/></div></div></div>
+        <div className="detail-section"><h4>C. Связанные обращения</h4><b style={{display:'block',marginBottom:8}}>{current.linked} обращений</b><div className="source-breakdown"><span className="source-chip"><SourceLogo source="Instagram" size={16}/>Instagram — 4</span><span className="source-chip"><SourceLogo source="109 iKomek" size={16}/>109 iKomek — 7</span><span className="source-chip"><SourceLogo source="e-Otinish" size={16}/>e-Otinish — 1</span></div><p style={{fontSize:9,color:'var(--muted)',lineHeight:1.5}}>Qala обнаружила, что эти обращения, вероятно, относятся к одной проблеме.</p><Button size="sm" onClick={ensureIncident}>{linkedIncident?'Управлять инцидентом':'Объединить в инцидент'}</Button></div>
+        {linkedIncident&&<div className="detail-section"><h4>D. Связано с инцидентом #{linkedIncident.id}</h4><div className="linked-incident"><div className="linked-incident-top"><div><b>{linkedIncident.title}</b><p>{linkedIncident.address}</p></div><Badge tone="blue">{linkedIncident.status}</Badge></div><p>Экипаж {linkedIncident.crew||'не назначен'} {linkedIncident.eta&&`• Прибытие через ${linkedIncident.eta}`}</p><Button variant="ghost" size="sm" icon="external" onClick={()=>router.push(`/situation-center?incident=${linkedIncident.id}`)}>Открыть инцидент</Button></div></div>}
+        <div className="detail-section"><h4>E. История</h4><div className="timeline">{[['15:42','Заявка получена из '+current.source],['15:42','Qala определила возможный адрес'],['15:43',`Найдены ${Math.max(1,current.linked-1)} связанных обращений`],['15:45','Диспетчер подтвердил проблему'],['15:49',current.assignee==='—'?'Ожидает назначения исполнителя':`Назначен ${current.assignee}`]].map((t,i)=><div className="timeline-row" key={i}><i/><time>{t[0]}</time><span>{t[1]}</span></div>)}</div></div>
+        <div style={{display:'flex',gap:7,flexWrap:'wrap',paddingTop:10}}><Button variant="secondary" size="sm" onClick={()=>updateRequestStatus(current.id,'На проверке')}>На проверку</Button><Button variant="secondary" size="sm" onClick={()=>updateRequestStatus(current.id,'Решена')}>Закрыть</Button></div>
+      </Card>}
+    </div>
+
+    <Modal open={createOpen} title="Создать заявку" onClose={()=>setCreateOpen(false)} footer={<><Button variant="secondary" onClick={()=>setCreateOpen(false)}>Отмена</Button><Button type="submit" form="manual-request">Создать</Button></>}><form className="form-grid" id="manual-request" onSubmit={submitManual}><div className="input-group"><label>Источник</label><select name="source"><option>109 iKomek</option><option>e-Otinish</option><option>Instagram</option></select></div><div className="input-group"><label>Приоритет</label><select name="priority"><option>Средний</option><option>Высокий</option><option>Критический</option><option>Обычный</option></select></div><div className="input-group full"><label>Проблема</label><input name="problem" required placeholder="Например, нет воды"/></div><div className="input-group"><label>Адрес</label><input name="address" required placeholder="ул. ..."/></div><div className="input-group"><label>Район</label><select name="district"><option>Есиль</option><option>Сарыарка</option><option>Алматы</option><option>Байконыр</option></select></div><div className="input-group full"><label>Описание</label><textarea name="text" required placeholder="Текст обращения..."/></div></form></Modal>
+    <Modal open={mergeOpen} title={`Инцидент по заявке #${current?.id}`} onClose={()=>setMergeOpen(false)} footer={<Button variant="secondary" onClick={()=>setMergeOpen(false)}>Закрыть</Button>}><div style={{display:'grid',gap:13}}><div style={{padding:12,border:'1px solid var(--line)',borderRadius:10,background:'#f7faff'}}><b>{current?.linked} обращений → 1 инцидент</b><p style={{fontSize:11,color:'var(--muted)',margin:'6px 0 0'}}>Qala объединила сообщения из нескольких источников по адресу, времени и содержанию.</p></div><h4 style={{margin:'3px 0 0'}}>Назначить ближайший экипаж</h4>{crews.map(c=><button key={c.id} onClick={()=>assign(c.id)} style={{border:'1px solid var(--line)',borderRadius:10,background:'#fff',padding:12,display:'grid',gridTemplateColumns:'auto 1fr auto',gap:10,alignItems:'center',cursor:'pointer',textAlign:'left'}}><span className="tone-green" style={{width:38,height:38,borderRadius:10,display:'grid',placeItems:'center'}}><Icon name="truck"/></span><span><b>{c.id} — {c.name}</b><small style={{display:'block',color:'var(--muted)',marginTop:4}}>{c.status} • {c.distance}</small></span><Badge tone={c.id==='A-07'?'green':'gray'}>{c.id==='A-07'?'ETA 8 мин':c.eta}</Badge></button>)}</div></Modal>
+  </AppShell>
+}
+
+function IncidentGroups({incidents,requests,onOpen}){return <div style={{padding:14,display:'grid',gap:10}}>{incidents.map(i=>{const linked=requests.filter(r=>r.incidentId===i.id).length || ((i.id % 7) + 1);return <button key={i.id} onClick={()=>onOpen(i.id)} style={{border:'1px solid var(--line)',background:'#fff',borderRadius:12,padding:14,display:'grid',gridTemplateColumns:'1fr auto',gap:8,textAlign:'left',cursor:'pointer'}}><div><b>{i.title}</b><div style={{fontSize:11,color:'var(--muted)',marginTop:5}}>{i.address} • {linked} связанных обращений</div></div><div style={{textAlign:'right'}}><Badge tone={toneForPriority(i.severity)}>{i.severity}</Badge><div style={{fontSize:10,color:'var(--muted)',marginTop:6}}>{i.crew?`Экипаж ${i.crew}`:'Ожидает назначения'}</div></div></button>})}</div>}
